@@ -2,6 +2,8 @@
 
 Zero-token clickable decision buttons beneath Paseo agent replies, plus an optional custom reply box and blocking `ask_question` guard.
 
+![Quick Choices card beneath an agent reply](assets/choices-card-en.png)
+
 ## Why Quick Choices?
 
 - **Zero extra LLM tokens, zero MCP schema tax**: Pure local parsing on completed turns — no auxiliary model calls, no injected tool schemas.
