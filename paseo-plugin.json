@@ -1,0 +1,14 @@
+{
+  "id": "quick-choices",
+  "name": "Quick Choices",
+  "description": "Zero-token clickable decision buttons beneath Paseo agent replies, with an optional custom reply box and ask_question guard.",
+  "requirements": {
+    "paseo": ">=0.18.0"
+  },
+  "translations": {
+    "zh-CN": {
+      "name": "Quick Choices 快捷选项",
+      "description": "零 Token 消耗的回复末尾选项按钮：自动把编号/字母选项渲染为可点按钮，附带自定义回复框与可选的阻塞式 ask_question 拦截。"
+    }
+  }
+}

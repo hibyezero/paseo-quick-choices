@@ -1,0 +1,55 @@
+{
+  "name": "paseo-quick-choices",
+  "version": "0.1.0",
+  "description": "Zero-token clickable choice buttons beneath Paseo agent replies, plus optional blocking ask_question guard",
+  "license": "MIT",
+  "author": "Quick Choices contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hibyezero/paseo-quick-choices.git"
+  },
+  "homepage": "https://github.com/hibyezero/paseo-quick-choices#readme",
+  "bugs": {
+    "url": "https://github.com/hibyezero/paseo-quick-choices/issues"
+  },
+  "keywords": [
+    "paseo",
+    "paseo-plugin",
+    "quick-choices",
+    "choices",
+    "buttons",
+    "reply",
+    "agents"
+  ],
+  "type": "module",
+  "files": [
+    "paseo-plugin.json",
+    "OVERVIEW.md",
+    "OVERVIEW.zh-CN.md",
+    "README.md",
+    "LICENSE",
+    "index.client.tsx",
+    "index.server.ts",
+    "client/",
+    "server/",
+    "shared/",
+    "assets/"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@getpaseo/client": "0.19.1",
+    "@getpaseo/plugin": "0.19.1",
+    "@getpaseo/protocol": "0.19.1",
+    "@tanstack/react-query": "^5.90.11",
+    "@types/node": "^22.10.2",
+    "@types/react": "~19.2.0",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4",
+    "zod": "^4.4.3"
+  }
+}
