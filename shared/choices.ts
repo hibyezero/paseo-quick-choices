@@ -279,7 +279,7 @@ export function parseChoicesFromText(rawText: string): ChoiceOption[] {
       // Numbered children deeper than two spaces and outlines like 1.1 are
       // explanatory text, never part of the parent's reply or recommendation.
       const isSubheading = /^(?:[-*•]\s+|[（(](?:\d{1,2}|[A-Fa-f])[)）]|\d+\.\d+)/.test(trimmed);
-      const isQuantity = /^\d+\.\d+\s*(?:$|[%％×]|(?:倍|元|秒|折|个|分(?:钟)?|天|小时)(?=$|[\s，。；,;])|(?:[kmgt]?i?b|ms|s|hz|kg|km|px|x)\b)/i.test(trimmed);
+      const isQuantity = /^\d+\.\d+\s*(?:$|[%％×]|倍速|天内|(?:倍|元|秒|折|个|分(?:钟)?|天|小时|[kmgt]?i?b|ms|s|hz|kg|km|px|x)(?![\p{L}\p{N}]))/iu.test(trimmed);
       if ((isSubheading && !isQuantity) || matchListStart(trimmed)) {
         pendingIndented = [];
         i -= 1;

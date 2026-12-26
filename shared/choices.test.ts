@@ -173,14 +173,14 @@ describe("parseChoicesFromText", () => {
   });
 
   it("excludes parenthesized and dotted subheadings from the submitted text", () => {
-    for (const child of ["(1) check", "（1）检查", "1.1、补充", "1.1补充", "2.1 Step", "1.1 分析风险", "1.2 时间预算"]) {
+    for (const child of ["(1) check", "（1）检查", "1.1、补充", "1.1补充", "2.1 Step", "1.1 分析风险", "1.2 时间预算", "1.2 B计划"]) {
       const rows = parseChoicesFromText("请选择\n1. 甲\n  " + child + "\n2. 乙");
       expect(rows.map(row => row.reply)).toEqual(["选 1：甲", "选 2：乙"]);
     }
   });
 
   it("keeps quantities on continuation lines, including decimal amounts and units", () => {
-    for (const amount of ["1.5 GB", "2.5 倍", "1.25%", "8.9元", "0.5", "1.99 GiB 可用"]) {
+    for (const amount of ["1.5 GB", "2.5 倍", "1.25%", "8.9元", "1.5元/次", "2.5 倍速", "1.5 天内", "0.5", "1.99 GiB 可用"]) {
       const rows = parseChoicesFromText("请选择\n1. 保留\n2. 释放\n  " + amount);
       expect(rows[1].reply).toBe("选 2：释放 " + amount);
     }
