@@ -245,8 +245,11 @@ export function parseChoicesFromText(rawText: string): ChoiceOption[] {
     const trimmed = line.trim();
 
     if (!trimmed) {
-      if (pendingIndented.length > 0 && collectedReversed.length === 0) {
-        break;
+      // An indented trailing footnote after a blank is outside the last choice.
+      if (i > foundLastListLine) {
+        pendingIndented = [];
+        i -= 1;
+        continue;
       }
       // Peek above blank line: only continue if another list item immediately precedes it.
       let prev = i - 1;
@@ -276,7 +279,8 @@ export function parseChoicesFromText(rawText: string): ChoiceOption[] {
       // Numbered children deeper than two spaces and outlines like 1.1 are
       // explanatory text, never part of the parent's reply or recommendation.
       const isSubheading = /^(?:[-*•]\s+|[（(](?:\d{1,2}|[A-Fa-f])[)）]|\d+\.\d+)/.test(trimmed);
-      if (isSubheading || matchListStart(trimmed)) {
+      const isQuantity = /^\d+\.\d+\s*(?:$|[%％×倍元秒折个分天时]|(?:[kmgt]?i?b|ms|s|hz|kg|km|px|x)\b)/i.test(trimmed);
+      if ((isSubheading && !isQuantity) || matchListStart(trimmed)) {
         pendingIndented = [];
         i -= 1;
         continue;

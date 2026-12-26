@@ -178,4 +178,16 @@ describe("parseChoicesFromText", () => {
       expect(rows.map(row => row.reply)).toEqual(["选 1：甲", "选 2：乙"]);
     }
   });
+
+  it("keeps quantities on continuation lines, including decimal amounts and units", () => {
+    for (const amount of ["1.5 GB", "2.5 倍", "1.25%", "8.9元", "0.5", "1.99 GiB 可用"]) {
+      const rows = parseChoicesFromText("请选择\n1. 保留\n2. 释放\n  " + amount);
+      expect(rows[1].reply).toBe("选 2：释放 " + amount);
+    }
+  });
+
+  it("does not attach a separated indented note to the last reply", () => {
+    const rows = parseChoicesFromText("请选择\n1. 预览\n2. 修改\n  需确认\n\n  只回数字即可");
+    expect(rows.map(r => r.reply)).toEqual(["选 1：预览", "选 2：修改 需确认"]);
+  });
 });
