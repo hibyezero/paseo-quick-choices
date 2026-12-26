@@ -190,4 +190,11 @@ describe("parseChoicesFromText", () => {
     const rows = parseChoicesFromText("请选择\n1. 预览\n2. 修改\n  需确认\n\n  只回数字即可");
     expect(rows.map(r => r.reply)).toEqual(["选 1：预览", "选 2：修改 需确认"]);
   });
+
+  it("preserves quantities before the next option, even when a unit touches text", () => {
+    for (const amount of ["1.5GB可用", "1.5 周", "1.8TB剩余", "2.0小时", "0.5秒后"]) {
+      const rows = parseChoicesFromText("请选择\n1. 释放\n  " + amount + "\n2. 保留");
+      expect(rows[0].reply).toBe("选 1：释放 " + amount);
+    }
+  });
 });
