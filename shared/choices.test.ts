@@ -95,4 +95,68 @@ describe("parseChoicesFromText", () => {
     expect(formatChoiceReply("1", "Deploy now", "怎么选？")).toBe("选 1：Deploy now");
     expect(formatChoiceReply("A", "直接上线", "")).toBe("选 A：直接上线");
   });
+
+  it("marks only explicit badges, not negative or descriptive mentions", () => {
+    const rows = parseChoicesFromText([
+      "请选择",
+      "1. 暂不启用（不推荐）",
+      "2. 查看推荐记录",
+      "3. 本地预览 (Not recommended)",
+      "4. 只读核对（推荐）",
+      "5. Recommended settings",
+      "6. 手动核验 [Recommended]",
+    ].join("\n"));
+    expect(rows.map(o => o.recommended)).toEqual([false, false, false, true, false, true]);
+    expect(rows[0].reply).toBe("选 1：暂不启用（不推荐）");
+    expect(rows[2].label).toBe("本地预览 (Not recommended)");
+    expect(rows[5].reply).toBe("选 6：手动核验");
+  });
+
+  it("keeps nested numbers and child recommendations out of parent replies", () => {
+    const options = parseChoicesFromText([
+      "下一步选哪项？",
+      "1. 先预览",
+      "  1. 准备副本（推荐）",
+      "  2. 核对画面",
+      "2. 只看报告（推荐）",
+      "  a) 标题",
+      "  b) 摘要",
+    ].join("\r\n"));
+    expect(options.map(o => [o.reply, o.recommended])).toEqual([
+      ["选 1：先预览", false], ["选 2：只看报告", true],
+    ]);
+  });
+
+  it("never promotes children to complete an otherwise invalid list", () => {
+    for (const reply of [
+      "请选择\n1. 主项\n  2. 子项",
+      "记录\n1. 主项\n  1. 子项（推荐）\n2. 结束",
+      "请选择\n1. 主项\n  1. 子项甲\n  2. 子项乙",
+      "请选择\n1. 甲\n3. 乙",
+      "请选择\n" + Array.from({length: 7}, (_, i) => (i+1) + ". 主项").join("\n"),
+    ]) expect(parseChoicesFromText(reply)).toEqual([]);
+  });
+
+  it("preserves continuations for uniformly indented options, including the last", () => {
+    const rows = parseChoicesFromText("选哪个？\n  A. 只读（推荐・低风险）\n    预览\n  B. 修改\n    需要复核");
+    expect(rows.map(r => [r.reply, r.recommended])).toEqual([
+      ["选 A：只读 预览", true], ["选 B：修改 需要复核", false],
+    ]);
+  });
+
+  it("does not turn a deep outline into decisions", () => {
+    const options = parseChoicesFromText(
+      "选哪个？\n1. 预览\n  1.1 子步骤（推荐）\n2. 自选\n    1. 甲\n    2. 乙\n    3. 丙",
+    );
+    expect(options.map(o => [o.reply, o.recommended])).toEqual([
+      ["选 1：预览", false], ["选 2：自选", false],
+    ]);
+  });
+
+  it("does not append an accidentally sequential child to an English choice list", () => {
+    const rows = parseChoicesFromText("Which option?\n1. Keep\n2. Change\n  3. Explain (Recommended)");
+    expect(rows.map(r => [r.reply, r.recommended])).toEqual([
+      ["Option 1: Keep", false], ["Option 2: Change", false],
+    ]);
+  });
 });

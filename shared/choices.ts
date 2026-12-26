@@ -48,14 +48,9 @@ const CJK_RE = /[\u3400-\u9fff]/;
 const CHOICE_INTENT_RE =
   /(请选择|选择|选哪|选一|选个|敲个|敲数字|敲字母|敲一个|点下面|点按钮|拍板|定一下|哪个|哪条|哪种|哪项|怎么|要不要|是否|走哪|接下来|下一步|下步|如何继续|推荐|choose|pick|select|option|which\b|recommended|prefer|proceed|would you like|do you want|let me know|how should|next step)/i;
 
-const RECOMMENDED_RE =
-  /[（(\[【]?\s*(?:推荐(?:・[^）)\]】]*)?|Recommended)\s*[）)\]】]?/gi;
-
-const LEADING_REC_PREFIX_RE =
-  /^\s*[（(\[【]\s*(?:推荐(?:・[^）)\]】]*)?|Recommended)\s*[）)\]】]\s*/i;
-
-const TRAILING_REC_SUFFIX_RE =
-  /\s*[（(\[【]\s*(?:推荐(?:・[^）)\]】]*)?|Recommended)\s*[）)\]】]\s*$/i;
+// Match a complete badge. A mention such as "不推荐" is part of the label.
+const REC_BADGE = /[（(\[【]\s*(?:推荐(?:・[^）)\]】]*)?|Recommended)\s*[）)\]】]/i;
+const ALL_BADGES = new RegExp(REC_BADGE.source, "gi");
 
 function stripMarkdown(input: string): string {
   return input
@@ -78,8 +73,7 @@ export function formatChoiceReply(id: string, label: string, contextText = ""): 
   return isCjk ? `选 ${id}：${label}` : `Option ${id}: ${label}`;
 }
 
-const INLINE_REC_TAG_RE =
-  /^(\s*[（(\[【]\s*(?:推荐(?:・[^）)\]】]*)?|Recommended)\s*[）)\]】])(\*\*|__)?/i;
+const INLINE_REC_TAG_RE = new RegExp("^(\\s*" + REC_BADGE.source + ")(\\*\\*|__)?", "i");
 
 function matchListStart(line: string): { kind: "num" | "alpha"; id: string; rest: string } | null {
   const afterBullet = line.replace(/^\s{0,2}(?:[-*•]\s+)?/, "");
@@ -159,12 +153,8 @@ function isIgnorableTrailingLine(line: string): boolean {
 
 function splitLabelAndDetail(cleaned: string): { label: string; detail: string | null } {
   const normalized = cleaned
-    .replace(LEADING_REC_PREFIX_RE, "")
-    .replace(TRAILING_REC_SUFFIX_RE, "")
-    .replace(RECOMMENDED_RE, (full) => {
-      // Preserve text if "推荐" is part of a normal word like "推荐方案", otherwise strip badge brackets.
-      return /^[（(\[【]/.test(full.trim()) ? "" : full;
-    })
+    .replace(ALL_BADGES, "")
+    .trim()
     .replace(/^[：:\-—·\s]+/, "")
     .trim();
 
@@ -223,7 +213,9 @@ export function parseChoicesFromText(rawText: string): ChoiceOption[] {
   const trailingNotes: string[] = [];
 
   // Locate a list at the end, allowing up to 2 short trailing non-list lines (e.g. footnotes).
+  const isBody = (line: string) => /^\s{2,}\S/.test(line) || /^\s+[-*•]\s+/.test(line);
   let foundLastListLine = -1;
+  let bodyEnd = cursor;
   let skippedNonEmpty = 0;
   for (let i = cursor; i >= 0 && skippedNonEmpty <= 2; i -= 1) {
     const line = lines[i];
@@ -232,9 +224,11 @@ export function parseChoicesFromText(rawText: string): ChoiceOption[] {
       foundLastListLine = i;
       break;
     }
+    if (isBody(line)) continue;
     if (!isIgnorableTrailingLine(line)) {
       break;
     }
+    bodyEnd = i - 1;
     trailingNotes.push(line.trim());
     skippedNonEmpty += 1;
   }
@@ -243,7 +237,7 @@ export function parseChoicesFromText(rawText: string): ChoiceOption[] {
 
   const collectedReversed: RawListItem[] = [];
   let pendingIndented: string[] = [];
-  let i = foundLastListLine;
+  let i = bodyEnd;
 
   while (i >= 0) {
     const line = lines[i];
@@ -277,7 +271,14 @@ export function parseChoicesFromText(rawText: string): ChoiceOption[] {
       continue;
     }
 
-    if (/^\s{2,}\S/.test(line) || /^\s+[-*•]\s+/.test(line)) {
+    if (isBody(line)) {
+      // Numbered children deeper than two spaces and outlines like 1.1 are
+      // explanatory text, never part of the parent's reply or recommendation.
+      if (matchListStart(trimmed) || /^\d+(?:\.\d+)+[.)、]?\s/.test(trimmed)) {
+        pendingIndented = [];
+        i -= 1;
+        continue;
+      }
       pendingIndented.push(trimmed.replace(/^[-*•]\s+/, ""));
       i -= 1;
       continue;
@@ -288,7 +289,10 @@ export function parseChoicesFromText(rawText: string): ChoiceOption[] {
 
   if (collectedReversed.length === 0) return [];
 
-  const items = collectedReversed.reverse();
+  // A uniformly indented list is valid. Only the outermost level forms choices.
+  const indent = (item: RawListItem) => lines[item.lineIndex].search(/\S/);
+  const outer = collectedReversed.reduce((n, item) => Math.min(n, indent(item)), Infinity);
+  const items = collectedReversed.reverse().filter(item => indent(item) === outer);
   if (!isSequentialList(items)) return [];
 
   const firstListLine = items[0].lineIndex;
@@ -301,9 +305,7 @@ export function parseChoicesFromText(rawText: string): ChoiceOption[] {
   }
 
   const contextText = [...leadLines, ...trailingNotes].join("\n");
-  const hasExplicitRecTag = items.some((item) =>
-    /[（(\[【]\s*(?:推荐|Recommended)/i.test(item.bodyLines.join(" ")),
-  );
+  const hasExplicitRecTag = items.some(item => REC_BADGE.test(item.bodyLines[0]));
   const hasChoiceIntent =
     /[?？]/.test(contextText) ||
     CHOICE_INTENT_RE.test(contextText) ||
@@ -313,8 +315,7 @@ export function parseChoicesFromText(rawText: string): ChoiceOption[] {
 
   return items.map((item) => {
     const joined = item.bodyLines.join(" ");
-    const recommended = RECOMMENDED_RE.test(joined);
-    RECOMMENDED_RE.lastIndex = 0;
+    const recommended = REC_BADGE.test(item.bodyLines[0]);
 
     const cleaned = stripMarkdown(joined);
     const { label, detail } = splitLabelAndDetail(cleaned);
