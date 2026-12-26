@@ -77,4 +77,41 @@ describe("QuickChoicesService settings & lifecycle", () => {
     expect(appended.data.showCustomInput).toBe(false);
     expect(appended.data.options[0].reply).toBe("Option 1: Ship v0.1.0");
   });
+
+  it("appends only top-level choices once and records the selected row after reload", async () => {
+    const service = new QuickChoicesService();
+    const append = vi.fn(async (_row: {
+      id: string;
+      data: { options: Array<{ id: string; recommended: boolean; reply: string; label: string; detail: string | null }>; selectedId: string | null };
+    }) => ({}));
+    const refetch = vi.fn(async () => ({
+      entries: [{
+        turnId: "nested",
+        seqEnd: 7,
+        item: { type: "assistant_message", text: "请选择？\n1. 先预览（推荐）\n  1. 子项\n2. 直接修改（不推荐）" },
+      }],
+    }));
+    const paseo = { agents: { ref: () => ({ timeline: { refetch, append } }) } } as never;
+    const payload = { agent: { id: "demo", background: false }, turnId: "nested",
+      outcome: { kind: "completed" } } as never;
+    await service.handleTurnAfter(payload, { paseo } as never);
+    await service.handleTurnAfter(payload, { paseo } as never);
+    expect(append).toHaveBeenCalledOnce();
+    const [first] = append.mock.calls[0];
+    expect(first.data.options.map(o => [o.id, o.recommended, o.reply])).toEqual([
+      ["1", true, "选 1：先预览"], ["2", false, "选 2：直接修改（不推荐）"],
+    ]);
+    expect(first.data.selectedId).toBeNull();
+
+    service.clear();
+    const result = await service.handleMarkSelected({
+      agentId: "demo", rowId: first.id, selectedId: "1", options: first.data.options,
+    }, { paseo } as never);
+    expect(result.ok).toBe(true);
+    expect(append).toHaveBeenCalledTimes(2);
+    const [updated] = append.mock.calls[1];
+    expect(updated.id).toBe(first.id);
+    expect(updated.data.selectedId).toBe("1");
+    expect(updated.data.options).toEqual(first.data.options);
+  });
 });
