@@ -237,6 +237,7 @@ export function parseChoicesFromText(rawText: string): ChoiceOption[] {
 
   const collectedReversed: RawListItem[] = [];
   let pendingIndented: string[] = [];
+  while (bodyEnd > foundLastListLine && !lines[bodyEnd].trim()) bodyEnd -= 1;
   let i = bodyEnd;
 
   while (i >= 0) {
@@ -274,12 +275,13 @@ export function parseChoicesFromText(rawText: string): ChoiceOption[] {
     if (isBody(line)) {
       // Numbered children deeper than two spaces and outlines like 1.1 are
       // explanatory text, never part of the parent's reply or recommendation.
-      if (matchListStart(trimmed) || /^\d+(?:\.\d+)+[.)、]?\s/.test(trimmed)) {
+      const isSubheading = /^(?:[-*•]\s+|[（(](?:\d{1,2}|[A-Fa-f])[)）]|\d+\.\d+)/.test(trimmed);
+      if (isSubheading || matchListStart(trimmed)) {
         pendingIndented = [];
         i -= 1;
         continue;
       }
-      pendingIndented.push(trimmed.replace(/^[-*•]\s+/, ""));
+      pendingIndented.push(trimmed);
       i -= 1;
       continue;
     }

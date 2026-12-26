@@ -159,4 +159,23 @@ describe("parseChoicesFromText", () => {
       ["Option 1: Keep", false], ["Option 2: Change", false],
     ]);
   });
+
+  it("skips bulleted child notes without losing the final option", () => {
+    const rows = parseChoicesFromText("请选择\n1. 预览\n2. 修改\n  - 先备份（推荐）");
+    expect(rows.map(o => [o.reply, o.recommended])).toEqual([
+      ["选 1：预览", false], ["选 2：修改", false],
+    ]);
+  });
+
+  it("handles a blank line before a short trailing note", () => {
+    const rows = parseChoicesFromText("请选择？\n1. 甲\n   说明甲\n2. 乙\n   说明乙\n\n回数字即可");
+    expect(rows.map(o => o.reply)).toEqual(["选 1：甲 说明甲", "选 2：乙 说明乙"]);
+  });
+
+  it("excludes parenthesized and dotted subheadings from the submitted text", () => {
+    for (const child of ["(1) check", "（1）检查", "1.1、补充", "1.1补充", "2.1 Step"]) {
+      const rows = parseChoicesFromText("请选择\n1. 甲\n  " + child + "\n2. 乙");
+      expect(rows.map(row => row.reply)).toEqual(["选 1：甲", "选 2：乙"]);
+    }
+  });
 });
