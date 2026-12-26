@@ -173,7 +173,7 @@ describe("parseChoicesFromText", () => {
   });
 
   it("excludes parenthesized and dotted subheadings from the submitted text", () => {
-    for (const child of ["(1) check", "（1）检查", "1.1、补充", "1.1补充", "2.1 Step"]) {
+    for (const child of ["(1) check", "（1）检查", "1.1、补充", "1.1补充", "2.1 Step", "1.1 分析风险", "1.2 时间预算"]) {
       const rows = parseChoicesFromText("请选择\n1. 甲\n  " + child + "\n2. 乙");
       expect(rows.map(row => row.reply)).toEqual(["选 1：甲", "选 2：乙"]);
     }
